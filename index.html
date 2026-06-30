@@ -1,0 +1,1020 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Critical Minerals Demand Scientific Dashboard</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- SheetJS to read Excel/CSV locally -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <style>
+    /* Use Times New Roman globally for academic layout */
+    body, svg, text {
+      font-family: "Times New Roman", Times, serif !important;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 min-h-screen text-slate-900 pb-16">
+
+  <!-- Header Panel -->
+  <header class="bg-white border-b-2 border-black sticky top-0 z-50 shadow-sm">
+    <div class="max-w-7xl mx-auto px-6 py-4 flex flex-col md:flex-row justify-between items-center gap-4">
+      <div>
+        <h1 class="text-2xl font-bold tracking-tight text-black">
+          Critical Minerals Demand & Projections Platform (2010 - 2050)
+        </h1>
+        <p class="text-sm italic text-gray-600 mt-1">
+          
+        </p>
+      </div>
+
+      <!-- Drag & Drop / Upload Box & Mineral Selector -->
+      <div class="flex items-center gap-4">
+        <!-- Mineral Switcher -->
+        <div class="flex items-center gap-2">
+          <label for="mineral-select" class="text-sm font-bold">Select Mineral:</label>
+          <select id="mineral-select" onchange="renderAllCharts()" class="text-sm font-bold border-2 border-black px-2 py-1 outline-none bg-white cursor-pointer">
+            <option value="Copper">Copper</option>
+            <option value="Lithium">Lithium</option>
+            <option value="Cobalt">Cobalt</option>
+            <option value="Nickel">Nickel</option>
+            <option value="REE">Rare Earth Elements</option>
+          </select>
+        </div>
+
+        <div id="drop-zone" class="border-2 border-dashed border-gray-400 bg-slate-50 hover:bg-blue-50 hover:border-blue-600 px-4 py-2 rounded-lg cursor-pointer transition-all flex items-center gap-2">
+          <svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path></svg>
+          <span class="text-xs font-bold" id="upload-status">Upload xlsx/csv</span>
+          <input type="file" id="file-upload" class="hidden" accept=".xlsx,.xls,.csv" />
+        </div>
+        <button onclick="resetToDefault()" class="px-3 py-2 text-xs border border-black font-bold hover:bg-gray-100 bg-white">
+          Reset
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="max-w-7xl mx-auto px-6 mt-8">
+
+    <!-- Active Dataset Status Info -->
+    <div class="bg-blue-50 border border-blue-400 p-3 mb-8 flex justify-between items-center">
+      <div class="flex items-center gap-2">
+        <span class="inline-block w-2.5 h-2.5 bg-blue-600 rounded-full animate-pulse"></span>
+        <span class="text-sm font-bold text-blue-800" id="data-indicator"></span>
+      </div>
+      <div class="flex gap-4 text-xs font-bold">
+        <span class="flex items-center gap-1"><span class="w-4 h-2 inline-block bg-[#f1b6da] border border-black"></span> Low / CES</span>
+        <span class="flex items-center gap-1"><span class="w-4 h-2 inline-block bg-[#e060ae] border border-black"></span> Mid / SDS</span>
+        <span class="flex items-center gap-1"><span class="w-4 h-2 inline-block bg-[#b7267f] border border-black"></span> High / STEPS</span>
+      </div>
+    </div>
+
+    <!-- GUI Layout: 2x2 Academic Chart Panel -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-10">
+
+      <!-- Window 1: Critical Minerals Demand Projections (Using Pink Palette as requested) -->
+      <section class="bg-white border-2 border-black p-5 shadow-sm">
+        <div class="flex justify-between items-center border-b border-black pb-2 mb-4">
+          <!-- Changed to Title Case (removed uppercase class) -->
+          <h2 class="text-base font-bold" id="title-fig1">Figure 1: Future Mineral Demand by Scenario</h2>
+          <button onclick="downloadSVG('svg-mineral-demand', 'Future_Mineral_Demand')" class="text-xs font-bold border border-black px-2 py-1 hover:bg-gray-100 flex items-center gap-1">
+            ⬇ SVG Vector
+          </button>
+        </div>
+        <div id="chart-container-1" class="w-full overflow-x-auto">
+          <!-- SVG -->
+        </div>
+      </section>
+
+      <!-- Window 2: Regional Demand Distribution (Donut Charts) -->
+      <section class="bg-white border-2 border-black p-5 shadow-sm">
+        <div class="flex justify-between items-center border-b border-black pb-2 mb-4">
+          <!-- Changed to Title Case -->
+          <h2 class="text-base font-bold" id="title-fig2">Figure 2: Regional Demand Distribution (CES %)</h2>
+          <button onclick="downloadSVG('svg-regional-dist', 'Regional_Demand_Distribution')" class="text-xs font-bold border border-black px-2 py-1 hover:bg-gray-100 flex items-center gap-1">
+            ⬇ SVG Vector
+          </button>
+        </div>
+        <div id="chart-container-2" class="w-full overflow-x-auto">
+          <!-- SVG -->
+        </div>
+      </section>
+
+      <!-- Window 3: CAGR by Scenario (Lollipop Chart) -->
+      <section class="bg-white border-2 border-black p-5 shadow-sm">
+        <div class="flex justify-between items-center border-b border-black pb-2 mb-4">
+          <!-- Changed to Title Case -->
+          <h2 class="text-base font-bold" id="title-fig3">Figure 3: Compound Annual Growth Rate (2024 - 2050)</h2>
+          <button onclick="downloadSVG('svg-cagr-scenarios', 'CAGR_by_Scenarios')" class="text-xs font-bold border border-black px-2 py-1 hover:bg-gray-100 flex items-center gap-1">
+            ⬇ SVG Vector
+          </button>
+        </div>
+        <div id="chart-container-3" class="w-full overflow-x-auto">
+          <!-- SVG -->
+        </div>
+      </section>
+
+      <!-- Window 4: Global Reserve Distribution by Country (Donut Chart) -->
+      <section class="bg-white border-2 border-black p-5 shadow-sm">
+        <div class="flex justify-between items-center border-b border-black pb-2 mb-4">
+          <!-- Changed to Title Case -->
+          <h2 class="text-base font-bold" id="title-fig4">Figure 4: Global Reserve Distribution</h2>
+          <button onclick="downloadSVG('svg-reserve-dist', 'Global_Reserve_Distribution')" class="text-xs font-bold border border-black px-2 py-1 hover:bg-gray-100 flex items-center gap-1">
+            ⬇ SVG Vector
+          </button>
+        </div>
+        <div id="chart-container-4" class="w-full overflow-x-auto">
+          <!-- SVG -->
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <script>
+    // ==========================================
+    // 1. Core Data State (2010 - 2050, step 5Y)
+    // ==========================================
+    const YEARS = [2010, 2015, 2020, 2025, 2030, 2035, 2040, 2045, 2050];
+
+    const DEFAULT_DEMAND = {
+      'Copper': {
+        'CES': [19300, 22000, 25200, 29000, 33000, 37000, 40000, 42000, 43500],
+        'SDS': [19300, 22000, 25200, 30500, 37000, 44000, 50000, 54000, 57000],
+        'STEPS': [19300, 22000, 25200, 32000, 42000, 52000, 61000, 67000, 71000],
+        'Unit': 'kt',
+        'CAGR': [1.6, 2.5, 3.2]
+      },
+      'Lithium': {
+        'CES': [28, 32, 83, 350, 700, 1100, 1500, 1800, 2000],
+        'SDS': [28, 32, 83, 420, 1000, 1800, 2500, 3100, 3500],
+        'STEPS': [28, 32, 83, 500, 1400, 2600, 4000, 5200, 6000],
+        'Unit': 'kt LCE',
+        'CAGR': [7.2, 8.9, 10.5]
+      },
+      'Cobalt': {
+        'CES': [102, 129, 142, 230, 310, 380, 430, 460, 480],
+        'SDS': [102, 129, 142, 260, 380, 500, 600, 670, 720],
+        'STEPS': [102, 129, 142, 290, 460, 650, 850, 1000, 1100],
+        'Unit': 'kt',
+        'CAGR': [3.0, 4.2, 5.5]
+      },
+      'Nickel': {
+        'CES': [1594, 2284, 2511, 3300, 4100, 4800, 5300, 5600, 5800],
+        'SDS': [1594, 2284, 2511, 3600, 4800, 6000, 7000, 7700, 8200],
+        'STEPS': [1594, 2284, 2511, 3900, 5600, 7500, 9200, 10500, 11500],
+        'Unit': 'kt',
+        'CAGR': [2.3, 3.3, 4.4]
+      },
+      'REE': {
+        'CES': [133, 130, 214, 400, 550, 700, 830, 920, 1000],
+        'SDS': [133, 130, 214, 450, 680, 950, 1200, 1400, 1550],
+        'STEPS': [133, 130, 214, 500, 800, 1200, 1600, 2000, 2300],
+        'Unit': 'kt REO',
+        'CAGR': [3.7, 5.1, 6.3]
+      }
+    };
+
+    const DEFAULT_REGIONAL = {
+      'Copper': {
+        'Regions': ['Asia Pacific', 'Europe', 'North America', 'Middle East & Africa', 'Central & South America'],
+        '2030': [52, 15, 14, 12, 7],
+        '2050': [48, 18, 16, 12, 6]
+      },
+      'Lithium': {
+        'Regions': ['Asia Pacific', 'Europe', 'North America', 'Middle East & Africa', 'Central & South America'],
+        '2030': [58, 18, 16, 5, 3],
+        '2050': [55, 20, 18, 4, 3]
+      },
+      'Cobalt': {
+        'Regions': ['Asia Pacific', 'Europe', 'North America', 'Middle East & Africa', 'Central & South America'],
+        '2030': [55, 17, 13, 10, 5],
+        '2050': [52, 19, 15, 10, 4]
+      },
+      'Nickel': {
+        'Regions': ['Asia Pacific', 'Europe', 'North America', 'Middle East & Africa', 'Central & South America'],
+        '2030': [50, 16, 12, 15, 7],
+        '2050': [48, 18, 14, 14, 6]
+      },
+      'REE': {
+        'Regions': ['Asia Pacific', 'Europe', 'North America', 'Middle East & Africa', 'Central & South America'],
+        '2030': [60, 12, 10, 15, 3],
+        '2050': [58, 14, 11, 14, 3]
+      }
+    };
+
+    const DEFAULT_RESERVES = {
+      'Copper': [
+        { country: 'Chile', share: 19.4 }, { country: 'Australia', share: 10.2 }, { country: 'Peru', share: 10.2 },
+        { country: 'Russia', share: 8.2 }, { country: 'DRC', share: 8.2 }, { country: 'Mexico', share: 5.4 },
+        { country: 'US', share: 4.9 }, { country: 'China', share: 4.2 }, { country: 'Others', share: 29.5 }
+      ],
+      'Lithium': [
+        { country: 'Chile', share: 30.9 }, { country: 'Australia', share: 23.3 }, { country: 'Argentina', share: 13.3 },
+        { country: 'China', share: 10.0 }, { country: 'US', share: 6.0 }, { country: 'Canada', share: 4.0 }, { country: 'Others', share: 12.5 }
+      ],
+      'Cobalt': [
+        { country: 'DRC', share: 50.0 }, { country: 'Australia', share: 10.0 }, { country: 'Indonesia', share: 8.0 },
+        { country: 'Canada', share: 5.0 }, { country: 'Russia', share: 5.0 }, { country: 'Others', share: 22.0 }
+      ],
+      'Nickel': [
+        { country: 'Indonesia', share: 41.9 }, { country: 'Australia', share: 18.3 }, { country: 'Brazil', share: 12.2 },
+        { country: 'Russia', share: 6.3 }, { country: 'New Caledonia', share: 5.4 }, { country: 'China', share: 3.4 },
+        { country: 'Philippines', share: 3.7 }, { country: 'Canada', share: 1.7 }, { country: 'Others', share: 7.1 }
+      ],
+      'REE': [
+        { country: 'China', share: 48.4 }, { country: 'Brazil', share: 23.1 }, { country: 'India', share: 7.6 },
+        { country: 'Australia', share: 6.3 }, { country: 'Russia', share: 4.2 }, { country: 'US', share: 2.1 }, { country: 'Others', share: 8.3 }
+      ]
+    };
+
+    let activeDemand = JSON.parse(JSON.stringify(DEFAULT_DEMAND));
+    let activeRegional = JSON.parse(JSON.stringify(DEFAULT_REGIONAL));
+    let activeReserves = JSON.parse(JSON.stringify(DEFAULT_RESERVES));
+
+    // Palettes
+    const pinkPalette = ['#f1b6da', '#e060ae', '#b7267f'];
+    const greenPalette = ['#afd7b2', '#7fc58d', '#5aae61', '#3a8442', '#1f5f26', '#14411a'];
+    const multiPalette = ['#4E79A7', '#F28E2B', '#E15759', '#76B7B2', '#59A14F', '#EDC948', '#B07AA1', '#FF9DA7', '#9C755F'];
+
+    // ==========================================
+    // Math & Interpolations (PCHIP, Donut Arcs)
+    // ==========================================
+    function pchipInterpolate(xs, ys, nPoints = 300) {
+      const n = xs.length;
+      const h = [], delta = [];
+      for (let i = 0; i < n - 1; i++) {
+        h[i] = xs[i + 1] - xs[i];
+        delta[i] = (ys[i + 1] - ys[i]) / h[i];
+      }
+      const d = new Array(n).fill(0);
+      for (let i = 1; i < n - 1; i++) {
+        if (delta[i - 1] * delta[i] > 0) {
+          const w1 = 2 * h[i] + h[i - 1];
+          const w2 = h[i] + 2 * h[i - 1];
+          d[i] = (w1 + w2) / (w1 / delta[i - 1] + w2 / delta[i]);
+        } else { d[i] = 0; }
+      }
+      d[0] = delta[0]; d[n - 1] = delta[n - 2];
+
+      const denseX = [], denseY = [];
+      const step = (xs[n - 1] - xs[0]) / (nPoints - 1);
+      for (let k = 0; k < nPoints; k++) {
+        const valX = xs[0] + k * step;
+        denseX.push(valX);
+        let idx = n - 2;
+        for (let i = 0; i < n - 1; i++) {
+          if (valX >= xs[i] && valX <= xs[i + 1]) { idx = i; break; }
+        }
+        const t = (valX - xs[idx]) / h[idx];
+        const h00 = 2 * Math.pow(t, 3) - 3 * Math.pow(t, 2) + 1;
+        const h10 = Math.pow(t, 3) - 2 * Math.pow(t, 2) + t;
+        const h01 = -2 * Math.pow(t, 3) + 3 * Math.pow(t, 2);
+        const h11 = Math.pow(t, 3) - Math.pow(t, 2);
+        const valY = h00 * ys[idx] + h10 * h[idx] * d[idx] + h01 * ys[idx + 1] + h11 * h[idx] * d[idx + 1];
+        denseY.push(valY);
+      }
+      return { x: denseX, y: denseY };
+    }
+
+    function getDonutPath(cx, cy, rOut, rIn, startAngle, endAngle) {
+      const rad = Math.PI / 180;
+      // Adjust angles to start from top (subtract 90)
+      const a1 = (startAngle - 90) * rad;
+      const a2 = (endAngle - 90) * rad;
+      
+      const startOutX = cx + rOut * Math.cos(a1);
+      const startOutY = cy + rOut * Math.sin(a1);
+      const endOutX = cx + rOut * Math.cos(a2);
+      const endOutY = cy + rOut * Math.sin(a2);
+      
+      const startInX = cx + rIn * Math.cos(a1);
+      const startInY = cy + rIn * Math.sin(a1);
+      const endInX = cx + rIn * Math.cos(a2);
+      const endInY = cy + rIn * Math.sin(a2);
+
+      const largeArc = (endAngle - startAngle) > 180 ? 1 : 0;
+
+      // Handle full circle gracefully
+      if (endAngle - startAngle >= 359.99) {
+        return `
+          M ${cx} ${cy - rOut}
+          A ${rOut} ${rOut} 0 1 1 ${cx - 0.01} ${cy - rOut}
+          M ${cx} ${cy - rIn}
+          A ${rIn} ${rIn} 0 1 0 ${cx + 0.01} ${cy - rIn}
+          Z
+        `;
+      }
+
+      return `
+        M ${startOutX} ${startOutY}
+        A ${rOut} ${rOut} 0 ${largeArc} 1 ${endOutX} ${endOutY}
+        L ${endInX} ${endInY}
+        A ${rIn} ${rIn} 0 ${largeArc} 0 ${startInX} ${startInY}
+        Z
+      `;
+    }
+
+    function addShadowFilter(svg) {
+      const defs = document.createElementNS("http://www.w3.org/2000/svg", "defs");
+      const filter = document.createElementNS("http://www.w3.org/2000/svg", "filter");
+      filter.setAttribute("id", "drop-shadow");
+      filter.setAttribute("x", "-20%");
+      filter.setAttribute("y", "-20%");
+      filter.setAttribute("width", "140%");
+      filter.setAttribute("height", "140%");
+      
+      const feDropShadow = document.createElementNS("http://www.w3.org/2000/svg", "feDropShadow");
+      feDropShadow.setAttribute("dx", "0");
+      feDropShadow.setAttribute("dy", "3");
+      feDropShadow.setAttribute("stdDeviation", "3");
+      feDropShadow.setAttribute("flood-opacity", "0.25");
+      
+      filter.appendChild(feDropShadow);
+      defs.appendChild(filter);
+      svg.appendChild(defs);
+    }
+
+    function addBorderAndFrame(svg, margin, width, height) {
+      const outerFrame = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+      outerFrame.setAttribute("x", margin.left);
+      outerFrame.setAttribute("y", margin.top);
+      outerFrame.setAttribute("width", width - margin.left - margin.right);
+      outerFrame.setAttribute("height", height - margin.top - margin.bottom);
+      outerFrame.setAttribute("fill", "none");
+      outerFrame.setAttribute("stroke", "black");
+      outerFrame.setAttribute("stroke-width", "2.5");
+      svg.appendChild(outerFrame);
+    }
+
+    // ==========================================
+    // Coordinator
+    // ==========================================
+    function renderAllCharts() {
+      const selectedMineral = document.getElementById('mineral-select').value;
+      const data = activeDemand[selectedMineral];
+
+      document.getElementById('title-fig1').textContent = `Figure 1: Future ${selectedMineral} Demand by Scenario (${data.Unit})`;
+      document.getElementById('title-fig2').textContent = `Figure 2: Regional Demand Distribution (${selectedMineral} STEPS %)`;
+      document.getElementById('title-fig3').textContent = `Figure 3: Compound Annual Growth Rate (2024 - 2050)`;
+      document.getElementById('title-fig4').textContent = `Figure 4: Global Reserve Distribution for ${selectedMineral}`;
+
+      drawDemandChart(selectedMineral);    // Fig 1
+      drawRegionalDonuts(selectedMineral); // Fig 2
+      drawCAGRLollipop(selectedMineral);   // Fig 3
+      drawReserveDonut(selectedMineral);   // Fig 4
+    }
+
+    // ------------------------------------------
+    // Figure 1: PCHIP Stacked Area
+    // ------------------------------------------
+    function drawDemandChart(mineral) {
+      const container = document.getElementById('chart-container-1');
+      container.innerHTML = '';
+      const width = 800, height = 500;
+      const margin = { top: 75, right: 40, bottom: 65, left: 85 };
+      const mData = activeDemand[mineral];
+      const dataRows = [mData.CES, mData.SDS, mData.STEPS];
+      const categories = ['CES', 'SDS', 'STEPS'];
+
+      const totals = YEARS.map((_, j) => dataRows.reduce((sum, r) => sum + r[j], 0));
+      const maxTotal = Math.max(...totals);
+      const yMaxVal = maxTotal * 1.35; 
+
+      const xScale = (year) => margin.left + ((year - 2010) / 40) * (width - margin.left - margin.right);
+      const yScale = (val) => margin.top + (1 - (val / yMaxVal)) * (height - margin.top - margin.bottom);
+      const numDense = 300;
+      const layersPaths = [];
+
+      for (let r = 0; r < dataRows.length; r++) {
+        const cumulatedPointsAtYears = YEARS.map((_, j) => {
+          let yValSum = 0;
+          for (let k = 0; k <= r; k++) yValSum += dataRows[k][j];
+          return yValSum;
+        });
+        layersPaths.push(pchipInterpolate(YEARS, cumulatedPointsAtYears, numDense));
+      }
+
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("id", "svg-mineral-demand");
+      svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+      svg.setAttribute("class", "w-full h-auto bg-white border border-black");
+
+      [0.25, 0.5, 0.75].forEach(ratio => {
+        const gridY = yScale(yMaxVal * ratio);
+        const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        line.setAttribute("x1", margin.left); line.setAttribute("y1", gridY);
+        line.setAttribute("x2", width - margin.right); line.setAttribute("y2", gridY);
+        line.setAttribute("stroke", "#E5E7EB"); line.setAttribute("stroke-dasharray", "4 4");
+        svg.appendChild(line);
+      });
+
+      for (let r = layersPaths.length - 1; r >= 0; r--) {
+        const pathData = layersPaths[r];
+        const lowerPathData = r > 0 ? layersPaths[r - 1] : null;
+        let pathStr = `M ${xScale(pathData.x[0])} ${yScale(pathData.y[0])} `;
+        for (let idx = 1; idx < numDense; idx++) pathStr += `L ${xScale(pathData.x[idx])} ${yScale(pathData.y[idx])} `;
+        if (lowerPathData) {
+          for (let idx = numDense - 1; idx >= 0; idx--) pathStr += `L ${xScale(lowerPathData.x[idx])} ${yScale(lowerPathData.y[idx])} `;
+        } else {
+          pathStr += `L ${xScale(pathData.x[numDense - 1])} ${yScale(0)} `;
+          pathStr += `L ${xScale(pathData.x[0])} ${yScale(0)} `;
+        }
+        pathStr += "Z";
+        const polygon = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        polygon.setAttribute("d", pathStr);
+        polygon.setAttribute("fill", pinkPalette[r]);
+        polygon.setAttribute("stroke", "white");
+        polygon.setAttribute("stroke-width", "0.3");
+        svg.appendChild(polygon);
+      }
+
+      const x2030 = xScale(2030);
+      const limitLine = document.createElementNS("http://www.w3.org/2000/svg", "line");
+      limitLine.setAttribute("x1", x2030); limitLine.setAttribute("y1", margin.top);
+      limitLine.setAttribute("x2", x2030); limitLine.setAttribute("y2", height - margin.bottom);
+      limitLine.setAttribute("stroke", "gray"); limitLine.setAttribute("stroke-width", "1.5");
+      limitLine.setAttribute("stroke-dasharray", "5 5");
+      svg.appendChild(limitLine);
+
+      YEARS.forEach((year, j) => {
+        const sumVal = totals[j];
+        const cx = xScale(year), cy = yScale(sumVal + maxTotal * 0.12);
+        const radius = 12 + j * 1.1;
+        const pieGroup = document.createElementNS("http://www.w3.org/2000/svg", "g");
+        const values = dataRows.map(row => row[j]);
+        const sumWedges = values.reduce((a, b) => a + b, 0);
+
+        let cumAngle = 0;
+        values.forEach((v, rIndex) => {
+          if (sumWedges === 0) return;
+          const sliceAngle = (v / sumWedges) * 360;
+          const wedge = document.createElementNS("http://www.w3.org/2000/svg", "path");
+          
+          // Re-using the simple pie slice generator for the small floating pies
+          const rad = Math.PI / 180;
+          const startAngle = cumAngle, endAngle = cumAngle + sliceAngle;
+          const x1 = cx + radius * Math.sin(startAngle * rad), y1 = cy - radius * Math.cos(startAngle * rad);
+          const x2 = cx + radius * Math.sin(endAngle * rad), y2 = cy - radius * Math.cos(endAngle * rad);
+          const largeArc = sliceAngle > 180 ? 1 : 0;
+          const dStr = sliceAngle >= 360 ? `M ${cx} ${cy - radius} A ${radius} ${radius} 0 1 1 ${cx - 0.01} ${cy - radius} Z` 
+                      : `M ${cx} ${cy} L ${x1} ${y1} A ${radius} ${radius} 0 ${largeArc} 1 ${x2} ${y2} Z`;
+          
+          wedge.setAttribute("d", dStr);
+          wedge.setAttribute("fill", pinkPalette[rIndex]);
+          wedge.setAttribute("stroke", "black");
+          wedge.setAttribute("stroke-width", "1");
+          pieGroup.appendChild(wedge);
+          cumAngle += sliceAngle;
+        });
+        svg.appendChild(pieGroup);
+
+        const labelText = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        labelText.setAttribute("x", cx); labelText.setAttribute("y", cy - radius - 8);
+        labelText.setAttribute("text-anchor", "middle");
+        labelText.setAttribute("font-size", "11"); labelText.setAttribute("font-weight", "bold");
+        labelText.textContent = year;
+        svg.appendChild(labelText);
+      });
+
+      addBorderAndFrame(svg, margin, width, height);
+
+      YEARS.forEach(yr => {
+        const xPos = xScale(yr);
+        const tick = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        tick.setAttribute("x1", xPos); tick.setAttribute("y1", height - margin.bottom);
+        tick.setAttribute("x2", xPos); tick.setAttribute("y2", height - margin.bottom + 6);
+        tick.setAttribute("stroke", "black"); tick.setAttribute("stroke-width", "2");
+        svg.appendChild(tick);
+        const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        text.setAttribute("x", xPos); text.setAttribute("y", height - margin.bottom + 20);
+        text.setAttribute("text-anchor", "middle"); text.setAttribute("font-size", "12");
+        text.setAttribute("font-weight", "bold"); text.textContent = yr;
+        svg.appendChild(text);
+      });
+
+      for (let i = 0; i < 5; i++) {
+        const val = (yMaxVal * i) / 4;
+        const yPos = yScale(val);
+        const tick = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        tick.setAttribute("x1", margin.left - 6); tick.setAttribute("y1", yPos);
+        tick.setAttribute("x2", margin.left); tick.setAttribute("y2", yPos);
+        tick.setAttribute("stroke", "black"); tick.setAttribute("stroke-width", "2");
+        svg.appendChild(tick);
+        const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        text.setAttribute("x", margin.left - 10); text.setAttribute("y", yPos + 4);
+        text.setAttribute("text-anchor", "end"); text.setAttribute("font-size", "12");
+        text.setAttribute("font-weight", "bold"); text.textContent = Math.round(val).toLocaleString();
+        svg.appendChild(text);
+      }
+
+      const mainTitle = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      mainTitle.setAttribute("x", width / 2); mainTitle.setAttribute("y", 35);
+      mainTitle.setAttribute("text-anchor", "middle"); mainTitle.setAttribute("font-size", "15");
+      mainTitle.setAttribute("font-weight", "bold"); mainTitle.textContent = `Future ${mineral} Demand Projections by Scenario`;
+      svg.appendChild(mainTitle);
+
+      const yAxisLabel = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      yAxisLabel.setAttribute("transform", `rotate(-90, 25, ${height/2})`);
+      yAxisLabel.setAttribute("x", 25); yAxisLabel.setAttribute("y", height / 2);
+      yAxisLabel.setAttribute("text-anchor", "middle"); yAxisLabel.setAttribute("font-size", "13");
+      yAxisLabel.setAttribute("font-weight", "bold"); yAxisLabel.textContent = `Demand (${mData.Unit})`;
+      svg.appendChild(yAxisLabel);
+
+      categories.forEach((cat, idx) => {
+        const circ = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+        circ.setAttribute("cx", margin.left + 15); circ.setAttribute("cy", margin.top + 20 + idx * 20 - 4);
+        circ.setAttribute("r", "6"); circ.setAttribute("fill", pinkPalette[idx]);
+        circ.setAttribute("stroke", "black"); circ.setAttribute("stroke-width", "0.7");
+        svg.appendChild(circ);
+        const txt = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        txt.setAttribute("x", margin.left + 30); txt.setAttribute("y", margin.top + 20 + idx * 20);
+        txt.setAttribute("font-size", "11"); txt.setAttribute("font-weight", "bold");
+        txt.textContent = cat;
+        svg.appendChild(txt);
+      });
+
+      container.appendChild(svg);
+    }
+
+    // ------------------------------------------
+    // Figure 2: Regional Donut Charts
+    // ------------------------------------------
+    function drawRegionalDonuts(mineral) {
+      const container = document.getElementById('chart-container-2');
+      container.innerHTML = '';
+      const width = 800, height = 500;
+      const margin = { top: 75, right: 180, bottom: 65, left: 40 };
+
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("id", "svg-regional-dist");
+      svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+      svg.setAttribute("class", "w-full h-auto bg-white border border-black");
+      addShadowFilter(svg);
+
+      const rData = activeRegional[mineral];
+      const regions = rData.Regions;
+      const rOut = 120, rIn = 65;
+      const centersX = [margin.left + (width - margin.left - margin.right) * 0.3, margin.left + (width - margin.left - margin.right) * 0.7];
+      const cy = height * 0.5;
+
+      ['2030', '2050'].forEach((yr, idx) => {
+        const cx = centersX[idx];
+        const shares = rData[yr];
+        const totalShare = shares.reduce((a, b) => a + b, 0);
+
+        let currentAngle = 0;
+        shares.forEach((share, regIdx) => {
+          if(share <= 0) return;
+          const sliceAngle = (share / totalShare) * 360;
+          const endAngle = currentAngle + sliceAngle;
+
+          // Path
+          const pathD = getDonutPath(cx, cy, rOut, rIn, currentAngle, endAngle);
+          const pathEl = document.createElementNS("http://www.w3.org/2000/svg", "path");
+          pathEl.setAttribute("d", pathD);
+          pathEl.setAttribute("fill", multiPalette[regIdx % multiPalette.length]);
+          pathEl.setAttribute("stroke", "white");
+          pathEl.setAttribute("stroke-width", "2");
+          pathEl.setAttribute("filter", "url(#drop-shadow)");
+          svg.appendChild(pathEl);
+
+          // Labels for major shares
+          if (share >= 5) {
+            const midAngle = currentAngle + sliceAngle / 2;
+            const rad = (midAngle - 90) * Math.PI / 180;
+            // Place text at the center of the slice
+            const textRad = rIn + (rOut - rIn) / 2;
+            const tx = cx + textRad * Math.cos(rad);
+            const ty = cy + textRad * Math.sin(rad) + 4; // slight y offset for centering
+
+            const lbl = document.createElementNS("http://www.w3.org/2000/svg", "text");
+            lbl.setAttribute("x", tx);
+            lbl.setAttribute("y", ty);
+            lbl.setAttribute("text-anchor", "middle");
+            lbl.setAttribute("font-size", "12");
+            lbl.setAttribute("font-weight", "bold");
+            lbl.setAttribute("fill", "white");
+            lbl.setAttribute("stroke", "rgba(0,0,0,0.5)"); // For readability
+            lbl.setAttribute("stroke-width", "0.5");
+            lbl.textContent = `${Math.round(share)}%`;
+            svg.appendChild(lbl);
+          }
+          currentAngle = endAngle;
+        });
+
+        // Center Title (Year)
+        const centerText = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        centerText.setAttribute("x", cx);
+        centerText.setAttribute("y", cy + 5);
+        centerText.setAttribute("text-anchor", "middle");
+        centerText.setAttribute("font-size", "18");
+        centerText.setAttribute("font-weight", "bold");
+        centerText.textContent = yr;
+        svg.appendChild(centerText);
+      });
+
+      addBorderAndFrame(svg, {top:0, left:0, right:0, bottom:0}, width, height);
+
+      // Unified Legend
+      const legX = width - margin.right + 20;
+      const legY = margin.top + 50;
+      regions.forEach((reg, idx) => {
+        const itemY = legY + idx * 30;
+        const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+        rect.setAttribute("x", legX); rect.setAttribute("y", itemY - 10);
+        rect.setAttribute("width", 14); rect.setAttribute("height", 14);
+        rect.setAttribute("fill", multiPalette[idx % multiPalette.length]);
+        rect.setAttribute("stroke", "black"); rect.setAttribute("stroke-width", "0.5");
+        svg.appendChild(rect);
+
+        const txt = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        txt.setAttribute("x", legX + 22); txt.setAttribute("y", itemY);
+        txt.setAttribute("font-size", "12"); txt.setAttribute("font-weight", "bold");
+        txt.textContent = reg;
+        svg.appendChild(txt);
+      });
+
+      const titleText = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      titleText.setAttribute("x", width / 2); titleText.setAttribute("y", 35);
+      titleText.setAttribute("text-anchor", "middle"); titleText.setAttribute("font-size", "16");
+      titleText.setAttribute("font-weight", "bold"); titleText.textContent = `Regional Demand Share for ${mineral} (CES Scenario)`;
+      svg.appendChild(titleText);
+
+      container.appendChild(svg);
+    }
+
+    // ------------------------------------------
+    // Figure 3: Elegant Vertical Lollipop Chart
+    // ------------------------------------------
+    function drawCAGRLollipop(mineral) {
+      const container = document.getElementById('chart-container-3');
+      container.innerHTML = '';
+      const width = 800, height = 500;
+      const margin = { top: 75, right: 60, bottom: 65, left: 100 };
+
+      const mData = activeDemand[mineral];
+      const cagrs = mData.CAGR; 
+      const scenarios = ['CES', 'SDS', 'STEPS'];
+
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("id", "svg-cagr-scenarios");
+      svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+      svg.setAttribute("class", "w-full h-auto bg-white border border-black");
+      addShadowFilter(svg);
+
+      const maxCAGR = Math.max(...cagrs);
+      const yMaxVal = Math.ceil(maxCAGR + 1);
+
+      const xScale = (idx) => margin.left + (idx + 0.5) * ((width - margin.left - margin.right) / scenarios.length);
+      const yScale = (val) => margin.top + (1 - (val / yMaxVal)) * (height - margin.top - margin.bottom);
+
+      // Draw Grid Y
+      for (let i = 0; i <= yMaxVal; i++) {
+        const yPos = yScale(i);
+        const grid = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        grid.setAttribute("x1", margin.left); grid.setAttribute("y1", yPos);
+        grid.setAttribute("x2", width - margin.right); grid.setAttribute("y2", yPos);
+        grid.setAttribute("stroke", "#E1E1E1"); grid.setAttribute("stroke-dasharray", "3 3");
+        svg.appendChild(grid);
+
+        // Y Axis Label
+        const lbl = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        lbl.setAttribute("x", margin.left - 15); lbl.setAttribute("y", yPos + 4);
+        lbl.setAttribute("text-anchor", "end"); lbl.setAttribute("font-size", "12");
+        lbl.setAttribute("font-weight", "bold"); lbl.textContent = `${i}%`;
+        svg.appendChild(lbl);
+      }
+
+      // Draw Lollipops
+      scenarios.forEach((sc, idx) => {
+        const cagrValue = cagrs[idx];
+        const cx = xScale(idx);
+        const cy = yScale(cagrValue);
+        const yBase = height - margin.bottom;
+
+        // Stem
+        const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        line.setAttribute("x1", cx); line.setAttribute("y1", yBase);
+        line.setAttribute("x2", cx); line.setAttribute("y2", cy);
+        line.setAttribute("stroke", "black"); line.setAttribute("stroke-width", "3");
+        svg.appendChild(line);
+
+        // Lollipop Head
+        const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+        circle.setAttribute("cx", cx); circle.setAttribute("cy", cy);
+        circle.setAttribute("r", "20");
+        circle.setAttribute("fill", pinkPalette[idx]); // Sync with Pink Palette!
+        circle.setAttribute("stroke", "black"); circle.setAttribute("stroke-width", "2");
+        circle.setAttribute("filter", "url(#drop-shadow)");
+        svg.appendChild(circle);
+
+        // Value text
+        const valText = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        valText.setAttribute("x", cx); valText.setAttribute("y", cy - 30);
+        valText.setAttribute("text-anchor", "middle"); valText.setAttribute("font-size", "16");
+        valText.setAttribute("font-weight", "bold"); valText.setAttribute("fill", "black");
+        valText.textContent = `${cagrValue}%`;
+        svg.appendChild(valText);
+
+        // X Axis labels
+        const xText = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        xText.setAttribute("x", cx); xText.setAttribute("y", yBase + 25);
+        xText.setAttribute("text-anchor", "middle"); xText.setAttribute("font-size", "14");
+        xText.setAttribute("font-weight", "bold"); xText.textContent = sc;
+        svg.appendChild(xText);
+      });
+
+      // Frame
+      const outerFrame = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+      outerFrame.setAttribute("x", margin.left); outerFrame.setAttribute("y", margin.top);
+      outerFrame.setAttribute("width", width - margin.left - margin.right);
+      outerFrame.setAttribute("height", height - margin.top - margin.bottom);
+      outerFrame.setAttribute("fill", "none"); outerFrame.setAttribute("stroke", "black");
+      outerFrame.setAttribute("stroke-width", "2.5");
+      svg.appendChild(outerFrame);
+
+      const mainTitle = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      mainTitle.setAttribute("x", width / 2); mainTitle.setAttribute("y", 35);
+      mainTitle.setAttribute("text-anchor", "middle"); mainTitle.setAttribute("font-size", "16");
+      mainTitle.setAttribute("font-weight", "bold"); mainTitle.textContent = `Compound Annual Growth Rate (2024-2050) for ${mineral}`;
+      svg.appendChild(mainTitle);
+
+      const yAxisLabel = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      yAxisLabel.setAttribute("transform", `rotate(-90, 30, ${height/2})`);
+      yAxisLabel.setAttribute("x", 30); yAxisLabel.setAttribute("y", height / 2);
+      yAxisLabel.setAttribute("text-anchor", "middle"); yAxisLabel.setAttribute("font-size", "14");
+      yAxisLabel.setAttribute("font-weight", "bold"); yAxisLabel.textContent = "CAGR (%)";
+      svg.appendChild(yAxisLabel);
+
+      container.appendChild(svg);
+    }
+
+    // ------------------------------------------
+    // Figure 4: Academic Leader-line Donut Chart
+    // ------------------------------------------
+    function drawReserveDonut(mineral) {
+      const container = document.getElementById('chart-container-4');
+      container.innerHTML = '';
+      const width = 800, height = 500;
+      // Make room for wide leader lines
+      const margin = { top: 75, right: 200, bottom: 65, left: 100 };
+
+      const items = activeReserves[mineral];
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("id", "svg-reserve-dist");
+      svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+      svg.setAttribute("class", "w-full h-auto bg-white border border-black");
+      addShadowFilter(svg);
+
+      // Single large donut slightly shifted left to leave room for legend/leader lines
+      const cx = width * 0.42; 
+      const cy = height * 0.52;
+      const rOut = 140;
+      const rIn = 75;
+
+      const totalShare = items.reduce((sum, item) => sum + item.share, 0);
+      let currentAngle = 0;
+
+      items.forEach((item, idx) => {
+        if (item.share <= 0) return;
+        const sliceAngle = (item.share / totalShare) * 360;
+        const endAngle = currentAngle + sliceAngle;
+
+        // Draw donut slice
+        const pathD = getDonutPath(cx, cy, rOut, rIn, currentAngle, endAngle);
+        const pathEl = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        pathEl.setAttribute("d", pathD);
+        pathEl.setAttribute("fill", greenPalette[idx % greenPalette.length]);
+        pathEl.setAttribute("stroke", "white");
+        pathEl.setAttribute("stroke-width", "2.5");
+        pathEl.setAttribute("filter", "url(#drop-shadow)");
+        svg.appendChild(pathEl);
+
+        // Only draw leader lines for substantial shares (e.g. > 3%)
+        if (item.share >= 3) {
+          const midAngle = currentAngle + sliceAngle / 2;
+          const rad = (midAngle - 90) * Math.PI / 180;
+          
+          // Polyline points
+          const px1 = cx + (rOut + 5) * Math.cos(rad);
+          const py1 = cy + (rOut + 5) * Math.sin(rad);
+          const px2 = cx + (rOut + 25) * Math.cos(rad);
+          const py2 = cy + (rOut + 25) * Math.sin(rad);
+          
+          const isRightSide = Math.cos(rad) > 0;
+          const px3 = isRightSide ? px2 + 20 : px2 - 20;
+
+          const line = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+          line.setAttribute("points", `${px1},${py1} ${px2},${py2} ${px3},${py2}`);
+          line.setAttribute("fill", "none");
+          line.setAttribute("stroke", "gray");
+          line.setAttribute("stroke-width", "1.5");
+          svg.appendChild(line);
+
+          // Text Label
+          const lbl = document.createElementNS("http://www.w3.org/2000/svg", "text");
+          lbl.setAttribute("x", isRightSide ? px3 + 5 : px3 - 5);
+          lbl.setAttribute("y", py2 + 4);
+          lbl.setAttribute("text-anchor", isRightSide ? "start" : "end");
+          lbl.setAttribute("font-size", "12");
+          lbl.setAttribute("font-weight", "bold");
+          lbl.textContent = `${item.country} (${item.share}%)`;
+          svg.appendChild(lbl);
+        }
+
+        currentAngle = endAngle;
+      });
+
+      // Center Title
+      const centerText = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      centerText.setAttribute("x", cx); centerText.setAttribute("y", cy + 5);
+      centerText.setAttribute("text-anchor", "middle"); centerText.setAttribute("font-size", "22");
+      centerText.setAttribute("font-weight", "bold"); centerText.textContent = "Global";
+      svg.appendChild(centerText);
+
+      // Elegant Legend on the far right
+      const legX = width - 160;
+      const legY = margin.top + 20;
+      items.forEach((item, idx) => {
+        const itemY = legY + idx * 25;
+        const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+        rect.setAttribute("x", legX); rect.setAttribute("y", itemY - 10);
+        rect.setAttribute("width", 14); rect.setAttribute("height", 14);
+        rect.setAttribute("fill", greenPalette[idx % greenPalette.length]);
+        rect.setAttribute("stroke", "black"); rect.setAttribute("stroke-width", "0.5");
+        svg.appendChild(rect);
+
+        const txt = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        txt.setAttribute("x", legX + 22); txt.setAttribute("y", itemY);
+        txt.setAttribute("font-size", "12"); txt.setAttribute("font-weight", "bold");
+        txt.textContent = item.country;
+        svg.appendChild(txt);
+      });
+
+      addBorderAndFrame(svg, {top:0, left:0, right:0, bottom:0}, width, height);
+
+      const mainTitle = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      mainTitle.setAttribute("x", width / 2); mainTitle.setAttribute("y", 35);
+      mainTitle.setAttribute("text-anchor", "middle"); mainTitle.setAttribute("font-size", "16");
+      mainTitle.setAttribute("font-weight", "bold"); mainTitle.textContent = `Global Reserve Distribution for ${mineral} (% Share)`;
+      svg.appendChild(mainTitle);
+
+      container.appendChild(svg);
+    }
+
+    // ==========================================
+    // 5. Data Parse & Import Mechanics
+    // ==========================================
+    const uploadInput = document.getElementById('file-upload');
+    const dropZone = document.getElementById('drop-zone');
+
+    dropZone.addEventListener('click', () => uploadInput.click());
+    dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('border-blue-600', 'bg-blue-50'); });
+    dropZone.addEventListener('dragleave', () => { dropZone.classList.remove('border-blue-600', 'bg-blue-50'); });
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault(); dropZone.classList.remove('border-blue-600', 'bg-blue-50');
+      const files = e.dataTransfer.files;
+      if (files.length > 0) handleFile(files[0]);
+    });
+    uploadInput.addEventListener('change', (e) => { if (e.target.files.length > 0) handleFile(e.target.files[0]); });
+
+    function handleFile(file) {
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const workbook = XLSX.read(data, { type: 'array' });
+          let parsedDemand = false, parsedRegional = false, parsedReserves = false;
+
+          workbook.SheetNames.forEach(sheetName => {
+            const worksheet = workbook.Sheets[sheetName];
+            const json = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+            const sName = sheetName.toLowerCase();
+            if (json.length > 0) {
+              const hString = JSON.stringify(json).toLowerCase();
+              if (sName.includes('regional') || hString.includes('regional demand')) {
+                parseRegionalImport(json); parsedRegional = true;
+              } else if (sName.includes('resource') || sName.includes('reserve') || hString.includes('reserve distribution')) {
+                parseReserveImport(json); parsedReserves = true;
+              } else {
+                ['copper', 'lithium', 'cobalt', 'nickel', 'rare earth'].forEach(mKey => {
+                  if (sName.includes(mKey) || hString.includes(mKey)) {
+                    const normKey = mKey === 'rare earth' ? 'REE' : mKey.charAt(0).toUpperCase() + mKey.slice(1);
+                    parseDemandImport(json, normKey); parsedDemand = true;
+                  }
+                });
+              }
+            }
+          });
+          const updateLogs = [];
+          if (parsedDemand) updateLogs.push("Scenarios Demand");
+          if (parsedRegional) updateLogs.push("Regional Dist");
+          if (parsedReserves) updateLogs.push("Reserves Share");
+          if (updateLogs.length > 0) {
+            document.getElementById('data-indicator').textContent = `Dataset: Imported (${updateLogs.join(', ')}) from ${file.name}`;
+            document.getElementById('upload-status').textContent = "Uploaded Successfully ✓";
+            renderAllCharts();
+          } else { alert("No matching academic projections table detected. Please check sheet headers."); }
+        } catch (err) { alert("Error processing file: " + err.message); }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function parseDemandImport(rows, mineralKey) {
+      rows.forEach(row => {
+        if (!row || row.length === 0) return;
+        const colZero = String(row[0]).trim().toUpperCase();
+        if (['CES', 'SDS', 'STEPS'].includes(colZero)) {
+          const numericVals = [];
+          row.slice(1).forEach(cell => {
+            if (cell !== undefined && cell !== null && String(cell).trim() !== "") {
+              const cleanNum = parseFloat(String(cell).replace(/,/g, ''));
+              if (!isNaN(cleanNum)) numericVals.push(cleanNum);
+            }
+          });
+          if (numericVals.length >= 9) activeDemand[mineralKey][colZero] = numericVals.slice(0, 9);
+        } else if (String(row[0]).toLowerCase().includes('cagr')) {
+          const cVals = [];
+          row.slice(1).forEach(cell => {
+            if (cell !== undefined && cell !== null && String(cell).trim() !== "") {
+              const cleanNum = parseFloat(String(cell));
+              if (!isNaN(cleanNum)) cVals.push(cleanNum);
+            }
+          });
+          if (cVals.length >= 3) activeDemand[mineralKey].CAGR = cVals.slice(0, 3);
+        }
+      });
+    }
+
+    function parseRegionalImport(rows) {
+      let currentMineral = null;
+      for (let i = 0; i < rows.length; i++) {
+        const row = rows[i];
+        if (!row || row.length === 0) continue;
+        const cellVal = String(row[0]).trim();
+        if (['Copper', 'Lithium', 'Cobalt', 'Nickel', 'REE'].includes(cellVal)) {
+          currentMineral = cellVal; activeRegional[currentMineral].Regions = [];
+        } else if (currentMineral && (cellVal === '2030' || cellVal === '2050')) {
+          const regions = [];
+          row.slice(1).forEach(r => { if(r) regions.push(String(r).trim()); });
+          activeRegional[currentMineral].Regions = regions;
+          const nextRow = rows[i + 1];
+          if (nextRow) {
+            const vals = [];
+            nextRow.slice(1).forEach(c => { const num = parseFloat(String(c)); if (!isNaN(num)) vals.push(num); });
+            activeRegional[currentMineral][cellVal] = vals;
+          }
+        }
+      }
+    }
+
+    function parseReserveImport(rows) {
+      let currentMineral = null; let tempReserves = [];
+      for (let i = 0; i < rows.length; i++) {
+        const row = rows[i];
+        if (!row || row.length === 0) continue;
+        const cellVal = String(row[0]).trim();
+        if (['Copper', 'Lithium', 'Cobalt', 'Nickel', 'REE'].includes(cellVal)) {
+          if (currentMineral && tempReserves.length > 0) activeReserves[currentMineral] = tempReserves;
+          currentMineral = cellVal; tempReserves = [];
+        } else if (currentMineral && cellVal !== "Country" && cellVal !== "Share (%)" && !cellVal.includes("Global Reserve")) {
+          const share = parseFloat(String(row[1]).replace(/,/g, ''));
+          if (!isNaN(share)) tempReserves.push({ country: cellVal, share: share });
+        }
+      }
+      if (currentMineral && tempReserves.length > 0) activeReserves[currentMineral] = tempReserves;
+    }
+
+    function resetToDefault() {
+      activeDemand = JSON.parse(JSON.stringify(DEFAULT_DEMAND));
+      activeRegional = JSON.parse(JSON.stringify(DEFAULT_REGIONAL));
+      activeReserves = JSON.parse(JSON.stringify(DEFAULT_RESERVES));
+      document.getElementById('data-indicator').textContent = "";
+      document.getElementById('upload-status').textContent = "Upload xlsx/csv";
+      renderAllCharts();
+    }
+
+    // ==========================================
+    // 6. Vector SVG Downloader
+    // ==========================================
+    function downloadSVG(svgId, fileName) {
+      const svgEl = document.getElementById(svgId).querySelector('svg');
+      if (!svgEl) return;
+      const serializer = new XMLSerializer();
+      let source = serializer.serializeToString(svgEl);
+      if (!source.match(/^<svg[^>]+xmlns="http:\/\/www\.w3\.org\/2000\/svg"/)) { source = source.replace(/^<svg/, '<svg xmlns="http://www.w3.org/2000/svg"'); }
+      if (!source.match(/^<svg[^>]+xmlns:xlink="http:\/\/www\.w3\.org\/1999\/xlink"/)) { source = source.replace(/^<svg/, '<svg xmlns:xlink="http://www.w3.org/1999/xlink"'); }
+      source = '<?xml version="1.0" encoding="utf-8"?>\n' + source;
+      const url = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(source);
+      const downloadLink = document.createElement("a");
+      downloadLink.href = url; downloadLink.download = `${fileName}.svg`;
+      document.body.appendChild(downloadLink); downloadLink.click(); document.body.removeChild(downloadLink);
+    }
+
+    window.onload = function() { renderAllCharts(); };
+  </script>
+</body>
+</html>
